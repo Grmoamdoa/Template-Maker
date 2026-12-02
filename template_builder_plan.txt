@@ -1,0 +1,336 @@
+Template Builder Implementation Plan (Free, Local-First, Desktop Web)
+
+Status date: May 15, 2026
+
+Goal
+- Build a free, personal-use Canva-like template builder as a web app.
+- Optimize authoring for desktop browser; export outputs for E-ink devices.
+- Support custom sizing, text, shapes, images, colors, and PNG/PDF export.
+
+Current delivery status
+- Step 1 complete:
+- v1 scope and exclusions locked in `/docs/v1-scope.md`.
+- acceptance criteria locked in `/docs/v1-acceptance.md`.
+- constraints locked in `/docs/v1-constraints.md`.
+- definition of done locked in `/docs/v1-dod.md`.
+- Step 2 complete:
+- Vite + React + TypeScript foundation created.
+- strict TypeScript, ESLint, Prettier, Vitest, and Playwright configured.
+- app shell and module boundaries created under `src/app`, `src/editor`, `src/model`, `src/store`, `src/persistence`, `src/export`, `src/preview`, and `src/tests`.
+- lint, typecheck, unit tests, build, preview, and e2e smoke validation are passing.
+- Step 3 complete:
+- v1 schema, zod validation, migration loader, and file contract hardening implemented.
+- migration and round-trip tests are passing.
+- Step 4 complete:
+- real `react-konva` canvas viewport implemented with starter nodes.
+- click select, shift-click multi-select, drag, resize, rotate, snapping guides, and keyboard nudges implemented.
+- command-based undo/redo implemented with toolbar and keyboard shortcuts.
+- regression tests added for geometry, snapping, store history, toolbar history state, and e2e interaction flow.
+- Step 5 complete:
+- insert tools now create text, shape, and image nodes.
+- inspector now edits single-selected text/shape/image properties plus background color.
+- image assets now persist in IndexedDB with strict MIME and size limits plus cleanup of unreferenced assets.
+- delete is now supported via toolbar button and keyboard shortcuts (Delete/Backspace).
+- Step 6 complete (implemented February 17, 2026):
+- canvas sizing presets, unit conversion utilities, and DPI-aware conversion behavior shipped.
+- canvas width/height are canonical pixels in document storage; unit is display/edit preference.
+- inspector canvas controls support presets, custom width/height/unit/dpi edits, and field-level validation.
+- canvas validation now allows multiple simultaneous field errors without hiding previous invalid fields.
+- Step 7 complete (implemented February 17, 2026):
+- local persistence flows shipped for `New`, `Open`, and manual `Save`.
+- template library modal shipped with create/open/duplicate/rename/delete actions.
+- duplicate flow now clones and remaps image assets so copied projects stay isolated.
+- `.tmpl.json` import/export shipped with schema validation and document-only image warnings.
+- save/open determinism is covered in unit + e2e regression tests.
+- Step 8 complete (implemented February 17, 2026):
+- export settings modal shipped with file name, PNG/PDF format toggles, scale controls, and PDF options.
+- PNG export shipped from Konva stage rasterization with selectable `1x|2x|3x` output scale.
+- PDF export shipped with canvas-to-point sizing (`points = pixels / dpi * 72`), page presets, and fit behavior (`contain|cover|stretch`).
+- multi-format export now supports PNG + PDF in one action with sequential downloads.
+- export rendering now omits editor-only overlays (selection/transformer/guides) and always exports full color even when grayscale preview is on.
+- Step 9 complete:
+- E-ink grayscale preview is wired into the editor preview.
+- readability warning heuristics are implemented for small text and low text/background contrast.
+- inspector readability states now show enable-preview guidance, clear state, and deterministic warning lists.
+- grayscale preview remains non-destructive and export rendering stays full color.
+- Step 10 next:
+- quality, testing, release hardening, and final v1 validation.
+- Step 10 hardening in progress:
+- line insertion now creates truly horizontal line nodes.
+- transformer rotation uses snap angles so straight line alignment is discoverable while rotating.
+- canvas viewport zoom controls added for zooming out/in and resetting to 100%.
+- selected line constraints added in the left sidebar for filling lines evenly between two boundary lines and equalizing spacing across three or more selected lines.
+- line pattern fill now supports dense requested patterns beyond the old 24-line cap and preserves evenly spaced boundary-to-boundary output.
+- inserted same-type nodes now stagger instead of stacking exactly on top of each other.
+- movement and transform commits clamp nodes to the canvas boundary.
+- vertical line transforms now preserve end-to-end line length on tall canvas presets while clamping by visual endpoints.
+- canvas corner style now supports squared or rounded canvas boundaries.
+
+Step 1: Define v1 scope and constraints [Completed]
+1. Lock v1 features:
+- Single-page project model.
+- Custom canvas sizes (presets + manual width/height + unit).
+- Text, basic shapes, image placement.
+- Layer ordering, move/resize/rotate, align/distribute, snap guides.
+- Undo/redo.
+- Local template library.
+- PNG and PDF export.
+- Optional grayscale E-ink preview mode.
+2. Lock v1 exclusions:
+- No accounts/auth, no cloud sync, no collaboration.
+- No advanced effects (masking, blend modes, rich typography effects).
+- No multi-page editor UX in v1.
+3. Set acceptance goals:
+- New template to export in under 5 minutes.
+- Save/open is deterministic.
+- Export dimensions match configured canvas size.
+
+Step 2: Set up project foundation [Completed]
+1. Initialize app:
+- Vite + React + TypeScript.
+- ESLint + Prettier + strict TypeScript settings.
+2. Install core libraries:
+- Canvas/editor: react-konva + konva.
+- State: zustand + immer.
+- Validation: zod.
+- Local DB: idb (IndexedDB helper).
+- PDF export: pdf-lib.
+- Tests: vitest + react-testing-library + playwright.
+3. Create base folder structure:
+- src/app
+- src/editor
+- src/model
+- src/store
+- src/persistence
+- src/export
+- src/preview
+- src/tests
+4. Stabilize test execution detail:
+- Playwright uses local Chrome channel for e2e smoke in this environment.
+
+Step 3: Implement document model and schema versioning [Completed]
+1. Finalize core v1 types in `src/model`:
+- `CanvasSize { width, height, unit(px|in|mm), dpi }`
+- `SceneNode` union: `TextNode | ShapeNode | ImageNode`
+- `ProjectDocumentV1` with `schemaVersion`, `metadata`, `canvas`, `background`, `nodes`
+2. Add zod runtime schemas in `src/model/schema.ts`:
+- strict validation for all node variants
+- discriminated unions for scene nodes
+- bounded values for dimensions, rotation, opacity, and line widths
+3. Add migration loader in `src/model/migrations.ts`:
+- `loadDocument(input) -> latest schema`
+- explicit migration map by version
+- typed migration errors for corrupt/invalid files
+4. Harden file contract:
+- `.tmpl.json` remains canonical serialization format
+- add import/export helpers to enforce schema validation before persistence
+5. Add tests for Step 3:
+- valid v1 parse
+- invalid/corrupt parse rejection
+- legacy version migration to latest
+- deterministic serialize/deserialize round-trip
+6. Step 3 acceptance gates:
+- all persisted documents are schema validated before save/open
+- migration path exists from all supported older versions
+- Step 2 smoke tests remain green
+
+Step 4: Build editor shell and canvas interaction [Completed]
+1. Extend current UI layout:
+- Keep top toolbar, left insert panel, center canvas area, right inspector, and layers panel.
+2. Implement selection and transforms:
+- Click/select single node.
+- Shift-click multi-select.
+- Drag move; handles for resize/rotate.
+- Keyboard nudge (arrows, shift+arrow larger step).
+3. Implement snapping/guides:
+- Snap to canvas center/edges and nearby object bounds.
+- Visual guide lines while dragging.
+4. Implement history:
+- Command-style action records for undo/redo.
+- Keyboard shortcuts: Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z.
+5. Step 4 acceptance gates:
+- one key press nudges selection once (arrow = 1px, shift+arrow = 10px; key repeat ignored).
+- clicking empty canvas clears selection deterministically.
+- drag/transform commits one history command per completed gesture.
+- snap guides appear while drag/transform is active and clear when interaction ends.
+- undo/redo works from toolbar and keyboard without state drift.
+- unit + e2e tests cover selection, snapping, and history regressions.
+
+Step 4 hardening follow-up [In Progress]
+1. Keep interaction regressions blocked:
+- retain e2e coverage for multi-select drag, snapping guides, arrow nudges, empty-canvas deselect, and undo/redo.
+2. Refine editor reliability:
+- monitor pointer/touch edge cases and transformer behavior as new node tools are added in Step 5.
+
+Step 5: Add content tools (text, shapes, images, color) [Completed]
+Prerequisite:
+- finalize IndexedDB image asset contract before image UI implementation:
+- object store names, asset metadata shape, size limits, and deletion lifecycle.
+1. Text tool:
+- Insert text boxes.
+- Edit text content, font family, size, weight, color, alignment, line height.
+2. Shape tool:
+- Rect, rounded rect, ellipse, line.
+- Fill/stroke/stroke width/radius controls as relevant.
+3. Image tool:
+- Local image upload.
+- Place and resize with fit mode controls (`cover|contain|stretch`).
+- simple crop box deferred.
+- Store image assets in IndexedDB and reference by `assetId` in nodes.
+4. Color system:
+- Global color picker in properties.
+- Background color control.
+- Preserve full color editing even with grayscale preview feature.
+5. Deletion controls:
+- Delete selection from toolbar.
+- Delete selection with keyboard (`Delete` and `Backspace`, excluding active form fields).
+6. Step 5 acceptance gates:
+- Insert panel can add text, each supported shape, and local images.
+- Inspector edits apply to selected node and commit to history once per control commit.
+- Background color editing remains non-destructive with grayscale preview toggling.
+- Asset validation rejects unsupported MIME and over-limit files with actionable errors.
+- Step 4 interaction regression tests remain green.
+
+Step 5 hardening follow-up [Planned]
+1. Layer row context menu expansion:
+- defer advanced layer menu actions (duplicate, lock/unlock, reorder, visibility toggles) to a later step.
+- keep toolbar + keyboard deletion as the primary v1 path for now.
+2. Interaction polish:
+- evaluate whether layer-row quick actions should ship in Step 10 after export and persistence milestones are complete.
+
+Step 6: Implement sizing and unit conversion [Completed]
+1. Provide preset sizes and custom input:
+- Shipped preset catalog includes print, E-ink, and social targets.
+- Custom width/height/dpi editing is supported in Inspector.
+2. Support units:
+- px, in, mm with conversion utilities.
+3. Lock conversion behavior:
+- Keep internal canonical pixel model.
+- Use DPI for in/mm conversions and exports.
+4. Add validation:
+- Minimum/maximum size constraints and friendly error messages.
+5. Step 6 decision log [Locked on February 17, 2026]:
+- Persisted documents always store `canvas.width` and `canvas.height` as px.
+- Unit switching preserves canonical px dimensions (display/edit conversion only).
+- DPI edits in `in/mm` preserve physical size and recompute pixel dimensions.
+- DPI edits in `px` preserve pixel dimensions and only update DPI metadata.
+- Preset selection is runtime-derived from canvas values and is not persisted.
+- Existing node geometry is not auto-scaled during canvas resize in Step 6.
+6. Step 6 UX behavior shipped:
+- Canvas width/height and DPI errors can be shown simultaneously.
+- Canvas field rows are top-aligned so error text does not push sibling controls out of alignment.
+7. Step 6 regression coverage added:
+- `src/tests/canvas-sizing.test.ts`
+- `src/tests/editor-store.test.ts`
+- `src/tests/app-shell.test.tsx`
+- `src/tests/export-plan.test.ts`
+
+Step 7: Implement local persistence and template library [Completed]
+Step 7 decision log [Locked on February 17, 2026]:
+- Project list sort order: `updatedAt` descending (most recent first).
+- Duplicate naming strategy: deterministic `"{name} Copy"` with numeric suffixes for conflicts.
+- Rename conflict behavior: non-destructive guardrail with actionable resolution prompt.
+Known constraints [Shipped]:
+- Manual save is required in v1; autosave remains deferred/optional.
+1. Save/load projects:
+- Manual save required in v1.
+- Store project metadata + document JSON in IndexedDB.
+2. Template library UI:
+- List templates/projects with name + updated date.
+- Actions: create, duplicate, rename, delete.
+3. File import/export:
+- Export `.tmpl.json` to disk.
+- Import `.tmpl.json` from disk with schema validation.
+4. Recovery and safety:
+- Guard against overwrite mistakes with confirmation dialogs.
+5. Step 7 regression coverage added:
+- `src/tests/project-naming.test.ts`
+- `src/tests/project-repository.test.ts`
+- `src/tests/asset-repository.test.ts`
+- `src/tests/editor-store.test.ts`
+- `src/tests/app-shell.test.tsx`
+- `src/tests/e2e/app-shell.spec.ts`
+
+Step 8: Build export pipeline (PNG and PDF) [Completed]
+Step 8 decision log [Locked on February 17, 2026]:
+- Export UX uses one `Export...` modal and supports exporting both formats in one submit.
+- Grayscale preview is editor-only and never alters export color output.
+- PDF supports page presets (`Canvas`, `US Letter`, `A4`) and fit behavior (`contain|cover|stretch`).
+Implementation shipped:
+- PNG export renders stage output to blob at selected `1x|2x|3x` scale.
+- PDF export embeds rendered PNG into a PDF page using canvas and DPI mapping.
+1. PNG export:
+- Render Konva stage to data URL/blob at selected scale.
+2. PDF export:
+- Render canvas image and place into PDF page using exact size mapping.
+- Respect canvas dimensions and DPI settings.
+3. Export settings modal:
+- File name, target format(s), resolution options, fit behavior.
+4. Validate outputs:
+- Check width/height parity and print fidelity for common target sizes.
+5. Step 8 regression coverage added:
+- `src/tests/export-plan.test.ts`
+- `src/tests/app-shell.test.tsx`
+- `src/tests/e2e/app-shell.spec.ts`
+
+Step 9: Add E-ink preview and readability helpers [Completed]
+1. Preview toggle:
+- Optional grayscale simulation layer on editor preview.
+2. Contrast/readability checks:
+- Warn if text is too small.
+- Warn if text/background contrast is below threshold.
+3. Non-destructive behavior:
+- Preview mode should not modify saved colors.
+4. Step 9 regression coverage added:
+- `src/tests/readability.test.ts`
+- `src/tests/app-shell.test.tsx`
+- `src/tests/e2e/app-shell.spec.ts`
+
+Step 10: Quality, testing, and hardening [Next]
+1. Unit tests:
+- Unit conversion and DPI math.
+- Schema validation/migration.
+- Undo/redo stack behavior.
+- Readability heuristic functions.
+2. Integration tests (Playwright):
+- End-to-end create/edit/save/reopen/export flow.
+- Import invalid template file handling.
+- Core keyboard shortcuts and layer operations.
+3. Manual QA checklist:
+- Performance with many objects and large images.
+- Cross-browser desktop compatibility (latest Chrome/Edge/Safari).
+- Export checks on target E-ink device workflow.
+4. Error handling:
+- Add error boundaries and actionable UI error messages.
+5. Performance hardening:
+- address bundle-size growth (current production chunk warning > 500 kB) via code-splitting/lazy loading before release.
+6. Editor usability hardening:
+- fix line insertion and transform ergonomics so line nodes can be kept straight.
+- add canvas zoom controls for editing large templates inside the viewport.
+- add a left-sidebar constraint menu with selected-line constraints for evenly spaced repeated line patterns.
+- keep inserted and moved features inside the canvas boundary.
+- offset repeated same-tool insertions so newly added features remain discoverable.
+- expose squared/rounded canvas corner controls.
+
+Step 11: Release and future extension path
+1. Package v1 for personal use:
+- Run production build, serve statically.
+2. Document usage:
+- Quick start and keyboard shortcut reference.
+3. Prepare for v2:
+- Keep schema extensible for multi-page support later.
+- Optional later upgrades: PWA install, optional cloud backup, advanced effects.
+
+Recommended milestone cadence (updated)
+- Week 1: Steps 1-2 complete
+- Week 2: Step 3
+- Week 3: Steps 4-5
+- Week 4: Steps 6-7
+- Week 5: Steps 8-9
+- Week 6: Steps 10-11
+
+Definition of Done (v1)
+- User can create a template from blank canvas with text/shapes/images/colors.
+- User can save/reopen templates locally and manage a template library.
+- User can export PNG/PDF with correct dimensions.
+- Optional grayscale preview helps validate E-ink readability before export.

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "id": "sample-import-id",
+    "name": "Imported Sample",
+    "createdAt": "2026-02-17T00:00:00.000Z",
+    "updatedAt": "2026-02-17T00:00:00.000Z"
+  },
+  "canvas": {
+    "width": 1200,
+    "height": 675,
+    "unit": "px",
+    "dpi": 300
+  },
+  "background": {
+    "color": "#FFFFFF"
+  },
+  "nodes": [
+    {
+      "id": "node-import-text",
+      "type": "text",
+      "x": 100,
+      "y": 120,
+      "width": 500,
+      "height": 90,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "layer": 0,
+      "text": "Imported Text",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 44,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "align": "left",
+      "color": "#112233"
+    }
+  ]
+}

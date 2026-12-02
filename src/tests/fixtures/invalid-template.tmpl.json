@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 999,
+  "metadata": {
+    "id": "invalid-template",
+    "name": "Invalid Template",
+    "createdAt": "2026-02-17T00:00:00.000Z",
+    "updatedAt": "2026-02-17T00:00:00.000Z"
+  },
+  "canvas": {
+    "width": 1200,
+    "height": 675,
+    "unit": "px",
+    "dpi": 300
+  }
+}
